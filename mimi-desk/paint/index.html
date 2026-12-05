@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A voice, painted – how Mimi writes down speech</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .canvasrow { margin-top: 18px; }
+  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+  .head select { font: 600 14px "Inter", sans-serif; color: var(--ink); padding: 5px 10px; border-radius: 99px; border: 1.5px solid var(--ink); background: #fff; }
+  .head .play { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--ink); background: #fff; cursor: pointer; font-size: 14px; color: var(--ink); }
+  canvas.paint { display: block; width: 100%; height: 280px; border-radius: 4px; background: #f6f1e7; box-shadow: 0 1px 2px rgba(60,40,10,.12), 0 8px 24px -12px rgba(60,40,10,.25); }
+  #text { font: italic 24px/1.3 "Garamond", serif; margin: 16px 0 4px; }
+  .fader { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; margin-top: 22px; }
+  .fader input { width: 100%; accent-color: var(--ink); }
+  #nlabel { font: 600 14px "Inter", sans-serif; min-width: 12em; text-align: right; }
+  #who { margin-top: 6px; text-align: right; }
+  .ticks { position: relative; height: 14px; font: 11px "Mono", monospace; color: var(--soft); }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  @media (max-width: 520px) { .ticks .t-narrow-hide { display: none; } }
+  .legend2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 26px; }
+  .legend2 b { font: 600 15px "Inter", sans-serif; display: block; margin-bottom: 4px; }
+  .next { display: flex; gap: 20px; align-items: center; justify-content: space-between; margin-top: 48px; }
+  .next .pill { text-decoration: none; white-space: nowrap; }
+  #chart { width: 100%; max-width: 640px; display: block; margin-top: 12px; font: 12px "Inter", sans-serif; }
+  @media (max-width: 700px) { .next { flex-direction: column; align-items: flex-start; } }
+  @media (max-width: 700px) { .legend2 { grid-template-columns: 1fr; } canvas.paint { height: 170px; } #nlabel { min-width: 0; } .fader { grid-template-columns: 1fr; gap: 6px; } #nlabel, #who { text-align: left; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">mimi · kyutai · part 1 of 2 · <a href="../">part 2: the desk</a></div>
+  <h1>A voice, painted</h1>
+  <p class="lede">Kyutai’s speech language models, like Moshi, never touch sound. They read and write <em>tokens</em> from
+    Mimi, a codec that writes down every 80 ms of speech twice: a <b>caption</b> of what is said (layer 1) and a
+    <b>sketch</b> of how it sounds (layers 2–32, each finer than the last; Moshi uses the first 8). Below is what Mimi
+    plays back from them. Slide the layers to add detail,
+    switch the caption off to hear the sketch alone. Two voices, one sentence – press play.</p>
+
+  <section class="wide panel">
+    <div class="bar" style="margin-bottom:12px"><span class="mono">show it as</span>
+      <button class="pill" data-style="waves">Waves</button><button class="pill" data-style="lines">Lines</button><button class="pill" data-style="strips">Strips</button>
+      <button class="pill" data-style="rings">Rings</button><button class="pill" data-style="brush">Brush</button></div>
+    <div class="bar" id="sentences"></div>
+    <div id="text" class="sub">Loading the paintings…</div>
+    <div class="canvasrow" id="rowA"></div>
+    <div class="canvasrow" id="rowB"></div>
+
+    <div class="fader">
+      <span class="mono">layers</span>
+      <div><input type="range" id="n" min="0" max="32" value="32"><div class="ticks"><span class="t-narrow-hide" style="left:calc(0/32*(100% - 16px) + 8px)">0</span><span style="left:calc(1/32*(100% - 16px) + 8px)">1</span><span class="t-narrow-hide" style="left:calc(2/32*(100% - 16px) + 8px)">2</span><span style="left:calc(8/32*(100% - 16px) + 8px)">8</span><span style="left:calc(16/32*(100% - 16px) + 8px)">16</span><span style="left:calc(32/32*(100% - 16px) + 8px)">32</span></div></div>
+      <span id="nlabel"></span>
+    </div>
+    <div id="who" class="mono"></div>
+    <div class="bar" style="margin-top:16px">
+      <button class="pill on" id="ink">Caption on</button>
+      <button class="pill" id="shared">Mark shared ink</button>
+      <button class="pill" id="paintit">▶&#xFE0E; Play both</button>
+      <button class="pill" id="save">Save picture</button>
+      <span id="stat" class="mono" style="margin-left:auto"></span>
+    </div>
+  </section>
+
+  <div class="legend2">
+    <div><b>Layer 1: the caption</b>It was trained to agree with WavLM, a speech model whose features mostly follow
+      which sound is said. Decoded alone it is an even murmur with no loudness shape – the flat band at one layer.</div>
+    <div><b>Layers 2–32: the sketch</b>A separate chain that starts from scratch: layer 2 lays down a first rough rhythm, loudness
+      and voice, and every later layer corrects what is left, by less and less. The thin outline is where all 32 layers end up.</div>
+  </div>
+  <h2>Who is speaking?</h2>
+  <p>The caption barely knows. Take a single 80 ms moment from one of these twelve voices, and guess the speaker from
+    its caption alone: right 12% of the time, only a little better than a blind guess (8%). From the sketch, the guess
+    gets better as layers are added, up to 66% with all of them.</p>
+  <svg id="chart" viewBox="0 0 640 230" role="img" aria-label="Chance of guessing the speaker from one moment, by layers of paint"></svg>
+
+  <div class="next panel">
+    <div><b>How does Mimi split one moment into a caption and a sketch?</b><br>Open the desk: fade the 32 layers in and out,
+      hear each one alone, and switch the caption off.</div>
+    <a class="pill on" href="../">Part 2: the desk →</a>
+  </div>
+
+  <p class="note">How this is made: each wave is Mimi really decoding that recording from layers 1 to n (or 2 to n with
+    the caption off) – drawn as its loudness outline (the loudest sample in every 6.7 ms), mirrored, on one scale for
+    all recordings and slightly compressed so quiet parts stay visible (height to the power 0.8); sliding blends between
+    neighbouring steps. Mimi’s decoder is a neural network, so each step is decoded from scratch, not added up. The
+    second voice is stretched onto the first voice’s timing (dynamic time warping) so the same words line up; its time
+    axis is not its real one. Distances are the mean difference of the log-magnitude spectrum to the original
+    recording, in dB. Colour is where the sketch so far sits along the three directions in which these twelve voices
+    differ most (fitted on these recordings); the speaker guess is tested on sentences that fit never saw. The other
+    views draw the same tokens as marks; their shapes are my choice. Sound: the decode of layers 1 (or 2) to n, n
+    rounded down to 1, 2, 4, 8, 16 or 32, each file set to the same peak level – so the thin decodes sound louder than
+    they are. Voices: macOS speech voices. That the first layer holds the sounds and the later ones the voice is known
+    (<a href="https://arxiv.org/abs/2308.16692">SpeechTokenizer</a>, Zhang et al. 2023;
+    <a href="https://arxiv.org/abs/2410.00037">Moshi</a>, Défossez et al. 2024); this page lets you see and hear it.
+    Mimi by <a href="https://github.com/kyutai-labs/moshi">Kyutai</a>, CC BY 4.0. Made by Michael Kittel.</p>
+</main>
+<script src="paint.js?v=2026-12-04i"></script>
+</body>
+</html>
