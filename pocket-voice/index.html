@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How small can a voice get? – Pocket TTS on a laptop</title>
+<meta name="description" content="Kyutai's Pocket TTS at four sizes, from 100M down to 2M parameters: hear a poem, see where the timing breaks.">
+<style>
+  @font-face { font-family: "Garamond"; src: url("fonts/eb-garamond-latin-variable.woff2") format("woff2"); font-weight: 400 600; }
+  @font-face { font-family: "Garamond"; src: url("fonts/eb-garamond-italic-latin.woff2") format("woff2"); font-style: italic; }
+  @font-face { font-family: "Mono"; src: url("fonts/dm-mono-latin.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; src: url("fonts/inter-display-latin-variable.woff2") format("woff2"); font-weight: 400 600; }
+
+  :root { --bg: #ffffff; --ink: #1d1f4f; --line: rgba(29,31,79,.16); --soft: rgba(29,31,79,.6); --accent: #f0645a; --mint: #7fd8cc; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #fff; color: var(--ink); font: 19px/1.5 "Garamond", Georgia, serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 72px 24px 96px; }
+
+  .kicker { font: 12px/1 "Mono", monospace; letter-spacing: .04em; color: var(--soft); }
+  h1 { font: 600 44px/1.05 "Inter", sans-serif; letter-spacing: -.02em; margin-top: 14px; }
+  .lede { margin-top: 18px; max-width: 34em; }
+  .lede em { font-style: italic; }
+
+  h2 { font: 600 15px/1 "Inter", sans-serif; letter-spacing: .02em; margin: 64px 0 6px; }
+  .sub { color: var(--soft); font-style: italic; margin-bottom: 18px; }
+
+  .row { display: grid; grid-template-columns: 52px 1fr 150px; gap: 18px; align-items: center;
+         padding: 16px 0; border-top: 1px solid var(--line); }
+  .row:last-child { border-bottom: 1px solid var(--line); }
+  .play { width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid var(--ink); background: transparent;
+          cursor: pointer; display: grid; place-items: center; }
+  .play:hover { background: rgba(20,20,20,.06); }
+  .play svg { width: 18px; height: 18px; }
+  .name { font: 600 16px/1.2 "Inter", sans-serif; }
+  .name span { font: 12px "Mono", monospace; color: var(--soft); margin-left: 8px; font-weight: 400; }
+  .text { font-style: italic; font-size: 16px; color: var(--soft); margin-top: 2px; }
+  .poet { font-style: normal; font: 11px "Mono", monospace; }
+  .heard { font: 12px/1.4 "Mono", monospace; color: var(--ink); margin-top: 3px; }
+  .heard::before { content: "heard: "; color: var(--soft); }
+  canvas { display: block; width: 100%; height: 44px; margin-top: 6px; }
+
+  .speed { text-align: right; }
+  .factor { font: 600 26px/1 "Inter", sans-serif; letter-spacing: -.02em; }
+  .factor small { font-size: 14px; font-weight: 400; color: var(--soft); }
+  .bar { height: 4px; background: var(--line); margin: 8px 0 6px auto; border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--ink); margin-left: auto; }
+  .detail { font: 11px/1.3 "Mono", monospace; color: var(--soft); }
+
+  #curves { height: 240px; margin-top: 8px; }
+  #legend { display: flex; gap: 18px; font: 12px "Mono", monospace; margin: 10px 0 18px; }
+  #legend i { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: middle; }
+  #metrics { width: 100%; border-collapse: collapse; font-size: 16px; }
+  #metrics th { font: 600 13px "Inter", sans-serif; text-align: right; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  #metrics td { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  #metrics td:first-child, #metrics th:first-child { text-align: left; }
+  #metrics small { font: 11px "Mono", monospace; color: var(--soft); margin-left: 6px; }
+  #overlay-pick { display: flex; gap: 6px; margin-top: 28px; }
+  #overlay-pick button { font: 600 13px "Inter", sans-serif; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 5px 13px; cursor: pointer; }
+  #overlay-pick button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #timeline { display: block; width: 100%; height: 170px; margin-top: 16px; }
+  #timeline-play { display: flex; gap: 8px; margin-top: 10px; }
+  #timeline-play i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  #timeline-play button { font: 12px "Mono", monospace; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .says { margin-top: 14px; font-size: 18px; }
+  h3 { font: 600 14px "Inter", sans-serif; margin-top: 36px; }
+  #overlay { display: block; width: 100%; height: 300px; margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; }
+  #overlay-key { display: flex; flex-wrap: wrap; gap: 18px; font: 12px "Mono", monospace; margin-top: 10px; }
+  #overlay-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .explainer { margin: 14px 0 0; padding: 0 0 22px; }
+  /* the illustration is the heart of the page: it breaks out of the text column, up to 1180 px */
+  #explainer { position: relative; left: 50%; width: min(1180px, 100vw - 32px); transform: translateX(-50%); margin: 8px 0 6px; }
+  #explainer svg { width: 100%; height: auto; display: block; border-radius: 12px; }
+  .qname { font: 600 12.5px "Inter", sans-serif; }
+  .qsize { font: 11px "Mono", monospace; }
+  .qlabel { font: 11px "Mono", monospace; }
+  .qtext { font: italic 14px "Garamond", serif; }
+  .light { fill: #f8eee4; } .qsize.light, .qlabel.light { fill: rgba(248,238,228,.65); }
+  .qdigit { font: 11px "Mono", monospace; fill: #f7c9a9; }
+  .qdigit.live { font-size: 12px; }
+  .explainer-controls { display: flex; gap: 10px; align-items: center; margin-top: 12px; font: 12px "Mono", monospace; color: var(--soft); flex-wrap: wrap; }
+  #explainer-sizes button { font: 600 13px "Inter", sans-serif; padding: 6px 14px; border-radius: 99px; border: 1.5px solid var(--ink);
+    background: transparent; cursor: pointer; margin-right: 6px; }
+  #explainer-sizes button.on { background: var(--ink); color: #f8eee4; }
+  .explainer-total { font: 12px "Mono", monospace; color: var(--soft); margin-top: 10px; }
+  .steps { margin: 18px 0 0; padding-left: 20px; font-size: 17px; }
+  .steps li + li { margin-top: 6px; }
+  .explainer figcaption { margin-top: 14px; font-style: italic; font-size: 16px; color: var(--soft); }
+  .theirs { width: 100%; border-collapse: collapse; font-size: 16px; margin-bottom: 18px; }
+  .theirs th { font: 600 13px "Inter", sans-serif; text-align: right; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .theirs td { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .theirs td:first-child, .theirs th:first-child { text-align: left; }
+  .theirs small { font: 11px "Mono", monospace; color: var(--soft); margin-left: 4px; font-weight: 400; }
+  .sub a { color: var(--ink); }
+  .sub.small { font-size: 14px; margin-top: 8px; }
+  .note { margin-top: 56px; font-size: 16px; color: var(--soft); max-width: 36em; }
+  .note a { color: var(--ink); }
+  @media (max-width: 560px) {
+    h1 { font-size: 34px; }
+    .row { grid-template-columns: 44px 1fr; }
+    .speed { grid-column: 2; text-align: left; }
+    .bar { margin-left: 0; }
+    .play { width: 44px; height: 44px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">pocket tts · kyutai · tried on my laptop</div>
+  <h1>How small can a voice get?</h1>
+  <p class="lede">Kyutai's Pocket TTS turns text into speech on an ordinary laptop. It also comes in tiny versions – the
+    smallest is fifty times smaller than the full one. I had each size read the same poem to hear what gets lost.</p>
+  <p class="lede"><b>What I heard:</b> shrinking keeps the words but loses the rhythm. At 18M and 7M every word is clear,
+    but the pauses land in the wrong places. Only at 2M does the voice itself turn robotic.</p>
+  <p class="sub small">M = million parameters: the numbers a model learns in training – roughly, its size.</p>
+
+
+  <h2>How a voice gets made</h2>
+  <figure class="explainer">
+    <div id="explainer"></div>
+    <div class="explainer-controls"><span>Shrink the model:</span><span id="explainer-sizes"></span></div>
+    <div id="explainer-total" class="explainer-total"></div>
+    <ol class="steps">
+      <li><b>Backbone – the planner.</b> Reads the text and decides, every 80 milliseconds, what comes next: which sound,
+        how high, how loud. It is the biggest part, and it keeps the rhythm of the whole sentence.</li>
+      <li><b>Sampling head – the performer.</b> Turns that plan into one concrete sound, with a pinch of chance (the
+        falling dots), so the voice doesn't come out flat and averaged.</li>
+      <li><b>Mimi decoder – the unpacker.</b> The sound is still stored compactly, like a zip file. The decoder unpacks
+        it into a real sound wave you can hear.</li>
+    </ol>
+    <figcaption>Press a size to hear it. Each circle's area shows how big that part is; each dot is 80 ms of speech on its
+      way through. Shrinking takes the most from the planner – which is why the rhythm goes first.</figcaption>
+  </figure>
+
+  <h2>One poem, four sizes</h2>
+  <p class="sub" id="sentence"></p>
+  <div id="sizes"></div>
+
+  <h2>What the sound looks like</h2>
+  <p class="sub">First, the obvious check: the overall tone of each voice, like an EQ curve. The four lines almost
+    overlap – so tone is not the difference.</p>
+  <canvas id="curves"></canvas>
+  <div id="legend"></div>
+  <table id="metrics"></table>
+  <h2>Where the timing breaks</h2>
+  <p class="sub">So I looked at timing. Each bar is the voice speaking, each gap a pause. Press a size to hear it.</p>
+  <canvas id="timeline"></canvas>
+  <div id="timeline-play"></div>
+  <p class="says" id="timeline-says"></p>
+
+  <h3>Zoom in: the sound itself</h3>
+  <p class="sub small">A picture of the sound, both recordings on top of each other: time runs left to right, low to high
+    pitch from bottom to top. Navy where they match; orange where only the full model makes a sound, the small model's colour where only it does.</p>
+  <div id="overlay-pick"></div>
+  <canvas id="overlay"></canvas>
+  <div id="overlay-key"></div>
+  <p class="lede"><b>In short:</b> the tone stays, the timing changes. 18M and 7M skip the full model's breath in the
+    middle of the poem and pause two seconds later. Only 2M also loses sound quality.</p>
+
+  <h2>What Kyutai's own numbers say</h2>
+  <p class="sub">From their write-up of the small models, tested on short sentences.</p>
+  <table class="theirs">
+    <tr><th>model</th><th>word errors</th><th>naturalness <small>UTMOS, 1–5</small></th><th>CPU speed <small>1 thread</small></th></tr>
+    <tr><td>released (~100M)</td><td>0.92 %</td><td>4.36</td><td>2.8×</td></tr>
+    <tr><td>18.2M</td><td>0.85 %</td><td>4.34</td><td>9.9×</td></tr>
+    <tr><td>6.9M</td><td>0.90 %</td><td>4.36</td><td>12.6×</td></tr>
+    <tr><td>1.9M</td><td>1.72 %</td><td>3.91</td><td>25×</td></tr>
+  </table>
+  <p class="lede">Their tests agree on sound: 18M and 7M score as well as the full model, and only the smallest drops.
+    But the tests use short sentences, and the write-up notes the training can't improve “properties built over a whole
+    sentence such as intonation”. A whole poem makes that gap audible. (One poem, not a study.)</p>
+  <p class="sub small">Source: <a href="https://kyutai.org/blog/2026-10-20-pocket-tts-small/">The tiny TTS was actually 10x too big</a>,
+    Kyutai, 20 October 2026. My 2M and 7M models are their 1.9M and 6.9M.</p>
+
+  <h2>One model, a poem in each language I speak</h2>
+  <p class="sub">The full model, reading poems written in each language.</p>
+  <div id="languages"></div>
+
+  <p class="note">Generated with <a href="https://github.com/kyutai-labs/pocket-tts">pocket-tts</a> 4.0.1 on a MacBook (Apple silicon,
+    CPU only). “× real time” = seconds of speech per second of computing, one run each; faster than Kyutai's figures because my laptop used several CPU threads.
+    Built by <a href="https://itsmikato.github.io">Michael Kittel</a>, an independent study, not affiliated with Kyutai.</p>
+  <p class="note">Credits: Pocket TTS model weights by <a href="https://huggingface.co/kyutai/pocket-tts-without-voice-cloning">Kyutai</a>,
+    licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; code MIT. The voices are Pocket TTS's built-in
+    default voices (see Kyutai's <a href="https://huggingface.co/kyutai/tts-voices">voice licences</a>). All speech on this page is
+    AI-generated. Poems by Dickinson, Rilke, Bécquer and Verlaine, all in the public domain.</p>
+</main>
+
+<script>
+const PLAY = '<svg viewBox="0 0 18 18"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg>';
+const STOP = '<svg viewBox="0 0 18 18"><rect x="4" y="4" width="10" height="10" fill="currentColor"/></svg>';
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+// iPhone: play even when the silent switch is on (Safari 16.4+)
+try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+// Safari and Chrome keep the audio engine asleep until a tap: wake it on the first one,
+// with a moment of silence (older iPhones only unlock after something has actually played)
+function unlock() {
+  ctx.resume();
+  const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource();
+  s.buffer = b; s.connect(ctx.destination); s.start(0);
+  if (ctx.state === "running") ["pointerdown", "touchend", "keydown"].forEach((e) => removeEventListener(e, unlock, true));
+}
+["pointerdown", "touchend", "keydown"].forEach((e) => addEventListener(e, unlock, true));
+window.audioReady = () => (ctx.state === "running" ? Promise.resolve() : ctx.resume());
+// Sound goes out through plain <audio> elements (Safari + Bluetooth can leave Web Audio silent);
+// Web Audio still runs, muted, as the clock that drives the drawings.
+const urlOf = new WeakMap(), els = {};
+const mute = ctx.createGain(); mute.gain.value = 0; mute.connect(ctx.destination);
+const makeSource = ctx.createBufferSource.bind(ctx);
+ctx.createBufferSource = () => {
+  const s = makeSource(), start = s.start.bind(s), stopIt = s.stop.bind(s), connect = s.connect.bind(s);
+  let el = null;
+  s.connect = (node, ...rest) => connect(node === ctx.destination && urlOf.has(s.buffer) ? mute : node, ...rest);
+  s.start = (...args) => {
+    const url = s.buffer && urlOf.get(s.buffer);
+    if (url) { el = els[url] ||= new Audio(url); el.pause(); el.currentTime = 0; el.play().catch(() => {}); }
+    start(...args);
+  };
+  s.stop = (...args) => { if (el) { el.pause(); el = null; } stopIt(...args); };
+  return s;
+};
+let current = null; // { source, row, start, buffer }
+
+const fmt = (ms) => (ms / 1000).toFixed(2) + " s";
+
+async function load(id) {
+  const url = `audio/${id}.wav`, res = await fetch(url);
+  const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+  urlOf.set(buffer, url); (els[url] = new Audio(url)).preload = "auto";
+  return buffer;
+}
+
+// the audio as one ink line: the envelope of the waveform, mirrored
+function draw(canvas, buffer, progress = 0) {
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d"); g.scale(dpr, dpr);
+  const data = buffer.getChannelData(0), step = Math.floor(data.length / w), mid = h / 2;
+  let peak = 0; for (let i = 0; i < data.length; i += 64) peak = Math.max(peak, Math.abs(data[i]));
+  for (let x = 0; x < w; x++) {
+    let m = 0; for (let i = x * step; i < (x + 1) * step; i += 4) m = Math.max(m, Math.abs(data[i] || 0));
+    const a = Math.max(0.5, (m / (peak || 1)) * (mid - 2));
+    g.fillStyle = x / w < progress ? "#ff9a87" : "#141414";
+    g.fillRect(x, mid - a, 1, a * 2);
+  }
+}
+
+function stop() {
+  if (!current) return;
+  current.source.onended = null; current.source.stop();
+  current.row.querySelector(".play").innerHTML = PLAY;
+  draw(current.row.querySelector("canvas"), current.buffer, 0);
+  current = null;
+}
+
+function play(row, buffer) {
+  const same = current && current.row === row; stop(); if (same) return;
+  audioReady();
+  const source = ctx.createBufferSource(); source.buffer = buffer; source.connect(ctx.destination);
+  source.start(); current = { source, row, buffer, start: ctx.currentTime };
+  row.querySelector(".play").innerHTML = STOP;
+  source.onended = () => { if (current && current.source === source) stop(); };
+  const canvas = row.querySelector("canvas");
+  (function tick() {
+    if (!current || current.source !== source) return;
+    draw(canvas, buffer, (ctx.currentTime - current.start) / buffer.duration);
+    requestAnimationFrame(tick);
+  })();
+}
+
+async function render(list, el, maxFactor, label) {
+  const buffers = {};
+  for (const s of list) {
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `
+      <button class="play" aria-label="Play ${s.label}">${PLAY}</button>
+      <div><div class="name">${label(s)}</div>${s.text ? `<div class="text">${s.text}${s.poet ? ` <span class="poet">– ${s.poet}</span>` : ""}</div>` : ""}${s.heard ? `<div class="heard">${s.heard}</div>` : ""}<canvas></canvas></div>
+      <div class="speed">
+        <div class="factor">${s.factor.toFixed(1)}<small>× real time</small></div>
+        <div class="bar"><i style="width:${Math.round(s.factor / maxFactor * 100)}%"></i></div>
+        <div class="detail">${fmt(s.audioMs)} of speech in ${fmt(s.genMs)}</div>
+      </div>`;
+    el.append(row);
+    const buffer = await load(s.id);
+    buffers[s.id] = buffer;
+    draw(row.querySelector("canvas"), buffer);
+    row.querySelector(".play").onclick = () => play(row, buffer);
+    addEventListener("resize", () => { if (!current || current.row !== row) draw(row.querySelector("canvas"), buffer); });
+  }
+  return buffers;
+}
+
+fetch("stats.json").then((r) => r.json()).then((stats) => {
+  document.getElementById("sentence").textContent = `“${stats.sentence}” – ${stats.poet}`;
+  const max = Math.max(...stats.sizes.map((s) => s.factor), ...stats.languages.map((s) => s.factor));
+  render(stats.sizes, document.getElementById("sizes"), max, (s) => `${s.label} parameters<span>${s.note}</span>`)
+    .then((buffers) => { window.renderAnalysis(stats.sizes, buffers, ctx); window.renderExplainer(buffers, ctx); });
+  render(stats.languages, document.getElementById("languages"), max, (s) => s.label);
+});
+</script>
+<script src="analysis.js"></script>
+<script src="explainer.js"></script>
+</body>
+</html>

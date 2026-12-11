@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mimi – How few numbers make your voice?</title>
+<link rel="stylesheet" href="common.css?v=2026-12-11a">
+<style>
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .canvasrow { margin-top: 18px; }
+  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+  .head select { font: 600 14px "Inter", sans-serif; color: var(--ink); padding: 5px 10px; border-radius: 99px; border: 1.5px solid var(--ink); background: #fff; }
+  .head .play { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--ink); background: #fff; cursor: pointer; font-size: 14px; color: var(--ink); }
+  canvas.paint { display: block; width: 100%; height: 380px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px rgba(10,10,10,.1); }
+  #text { font: italic 28px/1.3 "Garamond", serif; margin: 4px 0 8px; }
+  .fader { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; margin-top: 22px; }
+  .fader input { width: 100%; -webkit-appearance: none; appearance: none; height: 10px; border-radius: 5px; background: rgba(10,10,10,.16); margin: 12px 0 8px; cursor: pointer; }
+  .fader input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.35); cursor: grab; }
+  .fader input::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.35); cursor: grab; }
+  #nlabel { font: 600 17px "Inter", sans-serif; min-width: 12em; text-align: right; }
+  #who { margin-top: 6px; text-align: right; }
+  .ticks { position: relative; height: 14px; font: 11px "Mono", monospace; color: var(--soft); }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  @media (max-width: 520px) { .ticks .t-narrow-hide { display: none; } }
+  .legend2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 26px; }
+  .legend2 b { font: 600 15px "Inter", sans-serif; display: block; margin-bottom: 4px; }
+  .next { display: flex; gap: 20px; align-items: center; justify-content: space-between; margin-top: 48px; }
+  .next .pill { text-decoration: none; white-space: nowrap; }
+  #chart { width: 100%; max-width: 460px; display: block; margin-top: 12px; font: 12px "Inter", sans-serif; }
+  @media (max-width: 700px) { .next { flex-direction: column; align-items: flex-start; } }
+  @media (max-width: 700px) { .legend2 { grid-template-columns: 1fr; } canvas.paint { height: 240px; } #nlabel { min-width: 0; } .fader { grid-template-columns: 1fr; gap: 6px; } #nlabel, #who { text-align: left; } }
+  .recbox { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 14px 0 4px; }
+  .pill.rec { background: #e5483d; border-color: #e5483d; color: #fff; font-weight: 600; }
+  .recbox .pill, .slidehint .pill { font-size: 17px; padding: 12px 22px; }
+  .head .play { width: 48px; height: 48px; font-size: 16px; }
+  #recnote { font-size: 12px; }
+  .linkish { background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: underline; cursor: pointer; font-size: 13px; }
+  .linkish[hidden] { display: none; }
+  .stops { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .stops .pill { font-size: 14px; }
+  #size { margin-left: auto; }
+  details.note summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+  #say { margin-top: 28px; }
+  .sayv { font: 600 16px "Inter", sans-serif; color: var(--ink); padding: 8px 14px; border-radius: 99px; border: 1.5px solid var(--ink); background: #fff; }
+  .saylist { display: grid; gap: 8px; margin-top: 16px; }
+  .sayrow { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; text-align: left; background: #fff; border: 1.5px solid rgba(10,10,10,.18); border-radius: 12px; padding: 10px 14px; cursor: pointer; color: var(--ink); }
+  .sayrow:hover { border-color: var(--ink); }
+  .sayrow.on { border-color: #1fc46a; }
+  /* the same play button as above the waves: white, green while it plays, a red ring asks for the first tap */
+  .sayrow .sp { width: 40px; height: 40px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 1.5px solid var(--ink); color: var(--ink); font-size: 14px; }
+  .sayrow.on .sp { background: #1fc46a; border-color: #1fc46a; color: #fff; }
+  .sayrow.on .st { color: #12a150; font: 13px "Mono", monospace; }
+  body.cue[data-step="5"] #saylangs .sayrow:first-child .sp { border-color: #e5483d; color: #e5483d; animation: cue 1.5s ease-out infinite; }
+  .sayrow .tx { font: italic 21px/1.3 "Garamond", serif; }
+  .sayrow .st { font-size: 12px; color: #e5483d; }
+  .sayrow .sw { grid-column: 1 / -1; display: block; width: 100%; height: var(--sw, 90px); }
+  .sayrow .tx small { display: block; font: 13px/1.4 "Mono", monospace; color: var(--soft); font-style: normal; margin-top: 4px; }
+  .fine { flex-basis: 100%; font-size: 11px; opacity: .6; }
+  .recbox .rec.on { animation: pulse 1s ease-in-out infinite alternate; }
+  @keyframes pulse { to { opacity: .55; } }
+  #recnote { flex: 1 1 16em; }
+  .steps { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; counter-reset: st; }
+  .steps[hidden] { display: none; }
+  .steps li { counter-increment: st; opacity: .4; }
+  .steps li::before { content: counter(st) " "; }
+  .steps li.now { opacity: 1; color: #e5483d; font-weight: 600; }
+  .steps li.done { opacity: .75; }
+  .steps li.done::before { content: "✓ "; }
+  .slidehint { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 14px; color: #e5483d; }
+  .slidehint[hidden] { display: none; }
+  .fader.hint { outline: 2px solid #e5483d; outline-offset: 8px; border-radius: 6px; animation: pulse 1s ease-in-out infinite alternate; }
+  .prog { flex-basis: 100%; display: grid; grid-template-columns: minmax(0, 22em) auto; gap: 12px; align-items: center; }
+  .prog[hidden] { display: none; }
+  .prog::before { content: ""; grid-area: 1 / 1; height: 6px; border-radius: 3px; background: rgba(30,30,60,.12); }
+  .count { font: 600 22px/1.35 "Inter", sans-serif; margin: 18px 0 4px; }
+  .count small { display: block; font: 13px "Mono", monospace; opacity: .65; font-weight: 400; margin-top: 2px; }
+  @media (max-width: 520px) { .count { font-size: 18px; } }
+  .pill:disabled { opacity: .45; cursor: wait; } #sample:disabled { opacity: .45; cursor: wait; }
+  #sayfader { margin-top: 10px; }
+  .gist { font-size: 15px; margin: 6px 0 0; opacity: .85; }
+  .later { display: none !important; }
+  /* the start, before anything else shows: one centred column in the middle of the screen */
+  body.intro:not(.go) main { min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; text-align: center; padding-top: 32px; padding-bottom: 12vh; }
+  body.intro:not(.go) .lede { margin-left: auto; margin-right: auto; }
+  body.intro:not(.go) #start { width: min(760px, 100vw - 32px); padding: 26px 28px 24px; }
+  body.intro:not(.go) .recbox, body.intro:not(.go) .steps { justify-content: center; }
+  body.intro:not(.go) #recnote { flex: 0 1 100%; text-align: center; }
+  body.intro:not(.go) .prog { justify-content: center; }
+  #all { font-size: 12px; padding: 0; }
+  #all[hidden] { display: none; }
+  .sharecard { margin-top: 20px; }
+  .sharecard[hidden] { display: none; }
+  .sharecard img { display: block; width: 100%; max-width: 720px; border-radius: 10px; box-shadow: 0 1px 2px rgba(60,40,10,.12), 0 12px 30px -14px rgba(60,40,10,.35); }
+  .sharecard .pill { margin-top: 14px; font-size: 17px; padding: 12px 22px; }
+  .cardside { display: flex; flex-direction: column; align-items: flex-start; margin-top: 14px; }
+  .cname { font-size: 12px; margin-bottom: 6px; } .cname span { color: var(--soft); }
+  #cname { font: 17px/1.2 "Inter", sans-serif; padding: 10px 14px; border: 1.5px solid #0a0a0a; border-radius: 999px; width: 220px; max-width: 100%; background: #fff; }
+  #cname:focus { outline: 3px solid rgba(229,72,61,.35); outline-offset: 1px; }
+  #live { flex-basis: 100%; width: 100%; height: 380px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px rgba(10,10,10,.1); display: block; }
+  #live[hidden] { display: none; }
+  /* one card per step: a small figure of what is happening, and one text */
+  .guide { display: grid; grid-template-columns: 210px 1fr; gap: 10px 26px; align-items: center; margin: 22px 0 6px;
+    background: #faf6ee; border-radius: 14px; padding: 20px 24px; box-shadow: inset 0 0 0 1px rgba(60,40,10,.06); }
+  .guide[hidden] { display: none; }
+  .guide .fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .guide .fig:empty { display: none; } .guide:has(.fig:empty) { grid-template-columns: 1fr; }
+  .guide p { margin: 0; font-size: 22px; line-height: 1.42; color: var(--ink); max-width: 30em; }
+  .guide .bar { margin-top: 16px; }
+  .guide .prog { margin-top: 14px; }
+  .endp { margin: 8px 0 6px; }
+  .guide.fresh p { animation: fresh .6s ease-out both; }
+  @keyframes fresh { from { opacity: 0; transform: translateY(6px); } }
+  @media (max-width: 640px) { .guide { grid-template-columns: 1fr; padding: 16px 18px; } .guide .fig { max-width: 300px; } .guide p { font-size: 19px; } }
+  /* figures: thin ink, the page's colours; cells come in one after the other */
+  .fig text { font: 10px "Mono", monospace; fill: rgba(10,10,10,.65); }
+  .fig .cell { animation: cellin .35s ease-out both; }
+  .fig .loop .cell { animation: cellloop 2.4s ease-in-out infinite both; }
+  @keyframes cellin { from { opacity: 0; transform: translateY(-3px); } }
+  @keyframes cellloop { 0% { opacity: 0; } 18%, 80% { opacity: 1; } 100% { opacity: 0; } }
+  .fig .flow { stroke-dasharray: 3 4; animation: flow .8s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -14; } }
+  .fig .stackcell { transition: opacity .25s; }
+  /* the progress through the steps: one thin line at the top of the page */
+  #topbar { position: fixed; inset: 0 0 auto 0; height: 4px; background: rgba(229,72,61,.14); z-index: 10; opacity: 0; transition: opacity .4s; }
+  #topbar i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: #e5483d; transition: width .9s cubic-bezier(.3,.7,.2,1); }
+  body.go:not(.all) #topbar { opacity: 1; }
+  /* once you start, the title steps back: one small line at the top */
+  #stepname { display: none; }
+  body.go:not(.all) main { padding-top: 26px; }
+  body.go:not(.all) #head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  body.go:not(.all) #head .kicker { display: none; }
+  body.go:not(.all) h1 { font-size: 17px; margin: 0; letter-spacing: 0; }
+  body.go:not(.all) #stepname { display: block; }
+  /* the slider shows how it moves: a ghost thumb glides down and back until you take it */
+  .track { position: relative; }
+  /* one moment's 32 numbers, each above its slider position: the slider cuts the stack */
+  #stack { display: block; width: 100%; height: 16px; margin-bottom: 6px; }
+  .flab { display: grid; row-gap: 6px; line-height: 16px; align-self: end; padding-bottom: 8px; } .flab .sl { color: var(--soft); }
+  @media (max-width: 700px) { .flab .sl { display: none; } .flab { padding-bottom: 0; } }
+  .ghost { display: none; position: absolute; top: 24px; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; pointer-events: none;
+    border: 2px solid #e5483d; background: rgba(229,72,61,.12); z-index: 1; }
+  body[data-step="2"]:not(.touched):not(.cue) .ghost { display: block; animation: ghost 2.6s cubic-bezier(.45,0,.3,1) .6s 3 both; }
+  @keyframes ghost { 0% { left: calc(100% - 15px); opacity: 0; } 12% { opacity: 1; } 50% { left: calc(7/31*(100% - 30px) + 15px); } 88% { opacity: 1; } 100% { left: calc(100% - 15px); opacity: 0; } }
+  body.busy[data-step="0"] #recbox, body.busy[data-step="0"] #text { display: none; }
+  body.busy #say1 { display: none; }
+  body:not(.all) #rowA .head select { display: none; }
+  .recbox .pill.count { background: #fff; color: #e5483d; border-color: #e5483d; font: 600 30px/1 "Inter", sans-serif; width: 64px; height: 64px; padding: 0; border-radius: 50%; animation: countin .9s ease-out infinite; }
+  @keyframes countin { from { transform: scale(1.25); opacity: .4; } 30% { transform: scale(1); opacity: 1; } }
+  body.go.asked[data-step="0"] #text { font-size: 32px; margin: 8px 0 16px; }
+  #orig { margin-top: 18px; } body.all #orig, body:not([data-step="1"]) #orig { display: none !important; }
+  @media (max-width: 700px) { #live { height: 240px; } }
+  a.pill { text-decoration: none; display: inline-block; } #end .bar .pill { font-size: 16px; padding: 10px 20px; }
+  .artonly { display: none; } body.all .artonly { display: block; }
+  .guide p b { font-weight: 600; }
+  .guide .pill { font-size: 16px; padding: 10px 20px; }
+  /* recording: the sentence, the countdown and then "speak now" in the middle of the screen, the live wave wide */
+  body.recmode:not(.all) #start { min-height: calc(100svh - 90px); box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  body.recmode.go:not(.all) #text { font-size: clamp(26px, 3.4vw, 44px); line-height: 1.25; max-width: 24em; margin: 0 auto 26px; text-align: center; }
+  body.recmode:not(.all) .recbox { flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  body.recmode:not(.all) #sample, body.recmode:not(.all) #all { display: none; }
+  body.recmode:not(.all) #recnote { order: 1; flex: none; font: 600 22px/1.3 "Inter", sans-serif; color: var(--ink); text-align: center; }
+  body.recmode.speaking:not(.all) #recnote { color: #e5483d; }
+  body.recmode.speaking:not(.all) #recnote::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 10px; border-radius: 50%; background: #e5483d; vertical-align: 1px; animation: recdot 1s ease-in-out infinite; }
+  @keyframes recdot { 50% { opacity: .25; } }
+  body.recmode:not(.all) #live { order: 2; flex: none; align-self: stretch; height: clamp(140px, 30vh, 340px); }
+  body.recmode:not(.all) #record { order: 3; }
+  body.recmode:not(.all) #record.count { width: 120px; height: 120px; font-size: 56px; }
+  body.recmode.speaking:not(.all) #record { font-size: 18px; padding: 12px 28px; }
+  body.recmode:not(.all) #prog { order: 4; flex: none; width: min(460px, 100%); margin: 0 auto; }
+  /* desktop, guided: every step fits the window without scrolling – less space around, a compact card, and the wave
+     takes the height that is left (--wave, set by fit() in paint.js) */
+  @media (min-width: 701px) {
+    body.go:not(.all) main { padding-top: 14px; padding-bottom: 14px; }
+    body:not(.all) canvas.paint { height: var(--wave, 380px); }
+    body:not(.all) .guide { margin-top: 14px; padding: 14px 22px; }
+    body:not(.all) .guide p { font-size: 19.5px; line-height: 1.4; max-width: 36em; }
+    body:not(.all) .canvasrow, body:not(.all) #orig { margin-top: 10px; }
+    /* the end: the share button beside the card, where there is room */
+    #end .sharecard:not([hidden]) { display: flex; align-items: flex-end; gap: 22px; margin-top: 14px; }
+    #end .sharecard img { flex: 0 1 680px; min-width: 0; max-width: none; }
+    #end .sharecard .cardside { flex: none; margin: 0; } #end .sharecard .pill { margin-top: 12px; }
+  }
+  /* step 1: the wave alone, without its player; the start: the sentence shows once you record */
+  body[data-step="1"] #rowA .head { display: none; }
+  /* the one play button for Mimi's copy: a red ring asks for the first tap; green while the copy plays (it loops) */
+  .head .pl { display: none; font: 13px "Mono", monospace; color: #12a150; }
+  .head.on .pl { display: inline; }
+  .head .play.on { background: #1fc46a; border-color: #1fc46a; color: #fff; }
+  body.cue #rowA .head .play { border-color: #e5483d; color: #e5483d; animation: cue 1.5s ease-out infinite; }
+  @keyframes cue { 0% { box-shadow: 0 0 0 0 rgba(229,72,61,.55); } 80%, 100% { box-shadow: 0 0 0 14px rgba(229,72,61,0); } }
+  body.intro:not(.asked) #text { display: none; }
+  body.intro:not(.go) #all { flex-basis: 100%; margin-top: 6px; opacity: .7; }
+  body.go #all, body:not(.intro) #all { display: none; }
+  body:not(.all) .steplink, body.all #end { display: none; }
+  /* phases: only the active one is on screen (the full article shows them all) */
+  body:not(.all).go .lede, body:not(.all):not(.intro) .lede { display: none; }
+  body:not(.all)[data-step="5"] #start, body:not(.all)[data-step="6"] #start,
+  body:not(.all) #saylist, body:not(.all) #sayfader, body:not(.all)[data-step="6"] #say, body:not(.all) #saybar { display: none; }
+  body:not(.all) #say { border: 0; padding-top: 0; }
+  .guide-p { font-size: 19px; line-height: 1.5; margin: 0; max-width: 40em; }
+  #say { view-transition-name: say; } #end { view-transition-name: end; }
+  /* each step is one view transition: these parts glide to their new place instead of jumping */
+  #head .kicker { line-height: 1.7; text-wrap: balance; } #head .kicker a, #head .kicker .nw, #head .kicker .steplink { white-space: nowrap; }
+  h1 { text-wrap: balance; } .lede { view-transition-name: lede; } .kicker { view-transition-name: kicker; }
+  ::view-transition-group(handover) { animation-duration: .7s; }
+  ::view-transition-old(handover), ::view-transition-new(handover) { height: 100%; object-fit: fill; }
+  #start { view-transition-name: start; } #rowA { view-transition-name: wave; } #orig { view-transition-name: orig; } #fader { view-transition-name: fader; }
+  #say1 { view-transition-name: say1; } #work { view-transition-name: work; } #head { view-transition-name: head; } #recbox { view-transition-name: recbox; } #text { view-transition-name: prompt; }
+  ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.3,.7,.2,1); }
+  /* phone: each step on one screen – the waves and the slider stay pinned at the top, the explanation scrolls under them */
+  @media (max-width: 700px) {
+    body.go:not(.all) main { padding: 12px 12px 48px; }
+    body.go:not(.all) h1 { font-size: 15px; }
+    body.go:not(.all) #head { gap: 2px 12px; }
+    body.go:not(.all) #start.panel { border: 0; padding: 0; width: 100%; margin-top: 8px; }
+    body.go:not(.all) #text { font-size: 19px; margin: 0; }
+    body.go:not(.all) .recbox { margin: 2px 0 0; }
+    body:not(.all) #stage { position: sticky; top: 4px; z-index: 5; background: #fff; padding-bottom: 2px; }
+    body:not(.all) canvas.paint, body:not(.all) #live { height: 190px; }
+    body:not(.all) #orig, body:not(.all) .canvasrow { margin-top: 6px; }
+    body:not(.all) .fader { margin-top: 2px; } body:not(.all) .fader > .mono { font-size: 11px; }
+    body:not(.all) .fader input { margin: 10px 0 6px; }
+    body:not(.all)[data-step="1"] #say1 .fig, body:not(.all)[data-step="2"] #say1 .fig, body:not(.all)[data-step="3"] #say1 .fig, body:not(.all)[data-step="4"] #say1 .fig { display: none; }
+    body:not(.all) .guide { margin-top: 12px; padding: 14px 16px; }
+    body:not(.all) .guide p { font-size: 16.5px; line-height: 1.42; }
+    body:not(.all) .guide .bar { margin-top: 12px; }
+    body:not(.all) .guide .pill { font-size: 15px; padding: 9px 16px; }
+    body:not(.all) .guide.work .fig { max-width: 230px; }
+    #end .bar .pill { font-size: 15px; padding: 10px 16px; }
+  }
+  .prog i { grid-area: 1 / 1; height: 6px; border-radius: 3px; background: #e5483d; width: 0; }
+</style>
+</head>
+<body class="intro">
+<div id="topbar" aria-hidden="true"><i></i></div>
+<main>
+  <header id="head"><div class="kicker">mimi · kyutai · part 1 of 2 <span class="nw">· <a href="../">part 2: the full article</a></span><span class="steplink"> · <a href="./">try it step by step</a></span></div>
+  <h1>Mimi – How few numbers make your voice?</h1><span id="stepname" class="mono"></span></header>
+  <p class="lede">Mimi is a codec: it turns sound into numbers and back into sound – like MP3, but learned by a neural network,
+    and far more compact. Say a sentence somewhere quiet, let Mimi write your voice down as numbers – then find out how few of them still sound like you.</p>
+
+  <section class="wide panel" id="start">
+    <div id="text" class="sub">Loading…</div>
+    <div class="recbox" id="recbox">
+      <ol class="steps mono" id="steps" hidden><li>Record yourself</li><li>Hear yourself</li><li>Hear Mimi’s copy</li><li>Slide the layers</li><li>Your clone ↓</li></ol>
+      <button class="pill rec" id="record" disabled>● Record your voice</button>
+      <button class="linkish mono" id="sample" disabled>or try a sample voice</button>
+      <button class="pill rec" id="next" hidden></button>
+      <span id="recnote" class="mono">say any sentence, up to 6 s</span>
+      <a class="linkish mono" id="all" href="../">just the technical details? read the full article →</a>
+      <canvas id="live" hidden></canvas>
+      <div class="prog" id="prog" hidden><i></i><span class="mono small"></span></div>
+    </div>
+    <div id="stage">
+    <canvas id="orig" class="paint later" data-show="1"></canvas>
+    <div class="canvasrow later" id="rowA" data-show="2"></div>
+
+    <div class="fader later" id="fader" data-show="2">
+      <span class="mono flab"><span class="sl">one moment</span>layers</span>
+      <div class="track"><canvas id="stack" aria-hidden="true"></canvas><span class="ghost" aria-hidden="true"></span><input type="range" id="n" min="1" max="32" value="32"><div class="ticks"><span style="left:calc(0/31*(100% - 30px) + 15px)">1</span><span class="t-narrow-hide" style="left:calc(1/31*(100% - 30px) + 15px)">2</span><span style="left:calc(7/31*(100% - 30px) + 15px)">8</span><span style="left:calc(15/31*(100% - 30px) + 15px)">16</span><span style="left:calc(31/31*(100% - 30px) + 15px)">32</span></div></div>
+    </div>
+    </div>
+    <div class="guide" id="say1" hidden></div>
+    <div class="guide work" id="work" hidden><div class="fig"></div><div class="gt"><p></p><div class="prog" id="wprog"><i></i><span class="mono small"></span></div></div></div>
+    <div class="stops later" id="stops" data-show="99"><span class="mono">try</span>
+      <button class="pill" data-n="1">1 · only the words</button><button class="pill" data-n="2">2 · your voice appears</button>
+      <button class="pill" data-n="8">8 · what Moshi hears</button><button class="pill" data-n="32">32 · everything</button></div>
+    <p id="count" class="count later" data-show="99"></p>
+    <p class="gist later" data-show="99">Layer 1 is the <b>caption</b>: what you said. Layers 2–32 are the <b>sketch</b>: how you sound, each layer
+      a finer correction than the last.</p>
+    <div id="slidehint" class="slidehint" hidden><span class="mono"></span><button class="pill rec" id="clone2" hidden>▶&#xFE0E; Hear your clone ↓</button></div>
+    <div class="bar later" style="margin-top:16px" data-show="99">
+      <button class="pill on" id="ink">Caption on</button>
+      <button class="pill on" id="dl" hidden>⬇ Save this version</button>
+      <button class="pill" id="save">Save picture</button>
+    </div>
+  </section>
+
+  <section class="wide panel later" id="say" data-show="5">
+    <h2 style="margin-top:0" id="sayh" class="artonly">Your voice, saying something you never said</h2>
+    <p class="gist artonly" style="margin-top:0" id="saygist">The other way round: Pocket TTS generates a new sentence in <span class="whose">your</span> voice, frame by frame, in a codec built like Mimi.</p>
+    <div class="bar" id="saybar"><span class="mono">voice</span><select id="sayv" class="sayv"></select><span id="saytip" class="mono fine" style="flex-basis:auto;flex:1 1 16em"></span></div>
+    <div class="fader" id="sayfader"><span class="mono">layers</span>
+      <div><input type="range" id="sayn" min="1" max="32" value="32"><div class="ticks"><span style="left:calc(0/31*(100% - 30px) + 15px)">1</span><span class="t-narrow-hide" style="left:calc(1/31*(100% - 30px) + 15px)">2</span><span style="left:calc(7/31*(100% - 30px) + 15px)">8</span><span style="left:calc(15/31*(100% - 30px) + 15px)">16</span><span style="left:calc(31/31*(100% - 30px) + 15px)">32</span></div></div></div>
+    <div id="saylist" class="saylist"></div>
+    <div class="guide" id="say2" hidden></div>
+    <p class="gist later artonly" style="margin-top:22px" data-show="99">Mimi’s numbers don’t know which language they carry. So the same voice can speak French and Spanish: Pocket TTS’s model for that language writes the moments, Mimi turns them into sound.</p>
+    <div id="saylangs" class="saylist later" style="margin-top:8px" data-show="5"></div>
+    <div class="guide" id="say3" hidden></div>
+  </section>
+
+  <section class="wide panel later" id="end" data-show="6">
+    <h2 style="margin-top:0">That’s the whole trip</h2>
+    <p class="guide-p endp"><span class="Whose">Your</span> voice, written down by Mimi as 12.5 moments a second; cut back to its caption, where only the
+      words are left; then spoken again by Pocket TTS – in English, French and Spanish – in a voice made of the same kind of moments.</p>
+    <div id="card" class="sharecard" hidden><img id="cardimg" alt="Your voice as Mimi writes it: the coloured wave, with how many numbers it takes">
+      <div class="cardside"><label class="mono cname" for="cname">your name on the card <span>(optional)</span></label>
+        <input id="cname" type="text" maxlength="24" autocomplete="given-name" placeholder="e.g. Alex">
+        <button class="pill rec" id="share">⇪ Share your card</button></div></div>
+    <div class="bar" style="margin-top:16px"><a class="pill rec" id="toarticle" href="../">Read the full article: how Mimi does it →</a><a class="pill" href="./">↺ Start again</a></div>
+  </section>
+
+</main>
+<script src="paint.js?v=2026-12-11r"></script>
+</body>
+</html>

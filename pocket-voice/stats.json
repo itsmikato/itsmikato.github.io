@@ -1,0 +1,80 @@
+{
+  "sentence": "Hope is the thing with feathers, that perches in the soul, and sings the tune without the words, and never stops at all.",
+  "poet": "Emily Dickinson, Hope is the thing with feathers",
+  "sizes": [
+    {
+      "id": "en-100m",
+      "audioMs": 6160,
+      "genMs": 1116,
+      "factor": 5.52,
+      "label": "100M",
+      "note": "full model",
+      "heard": "Natural – the only one that is."
+    },
+    {
+      "id": "en-18m",
+      "audioMs": 6000,
+      "genMs": 535,
+      "factor": 11.21,
+      "label": "18M",
+      "note": "",
+      "heard": "Clear words, but a weird rhythm."
+    },
+    {
+      "id": "en-7m",
+      "audioMs": 6000,
+      "genMs": 591,
+      "factor": 10.15,
+      "label": "7M",
+      "note": "",
+      "heard": "Clear words, but a weird rhythm."
+    },
+    {
+      "id": "en-2m",
+      "audioMs": 6320,
+      "genMs": 271,
+      "factor": 23.32,
+      "label": "2M",
+      "note": "",
+      "heard": "Robotic, and the rhythm is off too."
+    }
+  ],
+  "languages": [
+    {
+      "id": "de",
+      "audioMs": 7440,
+      "genMs": 1283,
+      "factor": 5.8,
+      "label": "Deutsch",
+      "text": "Herr: es ist Zeit. Der Sommer war sehr groß. Leg deinen Schatten auf die Sonnenuhren, und auf den Fluren lass die Winde los.",
+      "poet": "Rainer Maria Rilke, Herbsttag"
+    },
+    {
+      "id": "es",
+      "audioMs": 10800,
+      "genMs": 1915,
+      "factor": 5.64,
+      "label": "Español",
+      "text": "¿Qué es poesía?, dices mientras clavas en mi pupila tu pupila azul. ¿Qué es poesía? ¿Y tú me lo preguntas? Poesía... eres tú.",
+      "poet": "Gustavo Adolfo Bécquer, Rima XXI"
+    },
+    {
+      "id": "fr",
+      "audioMs": 4240,
+      "genMs": 765,
+      "factor": 5.54,
+      "label": "Français",
+      "text": "Il pleure dans mon cœur comme il pleut sur la ville ; quelle est cette langueur qui pénètre mon cœur ?",
+      "poet": "Paul Verlaine, Il pleure dans mon cœur"
+    },
+    {
+      "id": "en",
+      "audioMs": 6240,
+      "genMs": 1077,
+      "factor": 5.79,
+      "label": "English",
+      "text": "Hope is the thing with feathers, that perches in the soul, and sings the tune without the words, and never stops at all.",
+      "poet": "Emily Dickinson, Hope is the thing with feathers"
+    }
+  ]
+}
