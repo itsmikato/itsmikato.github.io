@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A voice in 32 layers – inside Kyutai’s Mimi codec</title>
+<meta name="description" content="Mimi packs a voice into 32 layers of tokens. Mix them like tracks on a desk and hear what each layer holds.">
+<style>
+  @font-face { font-family: "Garamond"; src: url("fonts/eb-garamond-latin-variable.woff2") format("woff2"); font-weight: 400 600; }
+  @font-face { font-family: "Garamond"; src: url("fonts/eb-garamond-italic-latin.woff2") format("woff2"); font-style: italic; }
+  @font-face { font-family: "Mono"; src: url("fonts/dm-mono-latin.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; src: url("fonts/inter-display-latin-variable.woff2") format("woff2"); font-weight: 400 600; }
+
+  :root { --ink: #0a0a0a; --line: rgba(10,10,10,.16); --soft: rgba(10,10,10,.6); --accent: #e5483d; --lav: #9a87f0; --cyan: #5ee0ff; --peach: #ff9a87; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #fff; color: var(--ink); font: 19px/1.5 "Garamond", Georgia, serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 72px 24px 96px; }
+  .kicker { font: 12px/1 "Mono", monospace; letter-spacing: .04em; color: var(--soft); }
+  .kicker { line-height: 1.7; } .kicker .nw { white-space: nowrap; } @media (max-width: 360px) { .kicker .nw { white-space: normal; } }
+  h1 { font: 600 44px/1.05 "Inter", sans-serif; letter-spacing: -.02em; margin-top: 14px; }
+  .lede { margin-top: 18px; max-width: 34em; }
+  h2 { font: 600 15px/1 "Inter", sans-serif; letter-spacing: .02em; margin: 64px 0 6px; }
+  .sub { color: var(--soft); font-style: italic; margin-bottom: 18px; }
+  .small { font-size: 15px; }
+
+  /* the desk breaks out of the text column */
+  #desk { position: relative; left: 50%; width: min(1180px, 100vw - 32px); transform: translateX(-50%);
+          margin: 34px 0 10px; padding: 22px 24px 20px; border: 1px solid var(--line); border-radius: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pill { font: 600 13px "Inter", sans-serif; padding: 6px 14px; border-radius: 99px; border: 1.5px solid var(--ink);
+          background: #fff; color: var(--ink); cursor: pointer; }
+  .pill.on { background: var(--ink); color: #fff; }
+  .pill.rec { border-color: var(--accent); color: var(--accent); }
+  .pill.rec.on { background: var(--accent); color: #fff; }
+  .pill[hidden] { display: none; }
+  .note-src { font: 12px "Mono", monospace; color: var(--soft); }
+  #play { width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid var(--ink); background: #fff; cursor: pointer;
+          display: grid; place-items: center; flex: none; }
+  #play svg { width: 18px; height: 18px; }
+  #score { display: block; width: 100%; height: 360px; margin-top: 16px; touch-action: none; cursor: pointer; }
+  .controls { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; margin-top: 14px; }
+  .fader { display: flex; align-items: center; gap: 12px; font: 12px "Mono", monospace; }
+  .fader input { width: 100%; accent-color: var(--ink); }
+  #layers-n { font: 600 28px/1 "Inter", sans-serif; letter-spacing: -.02em; min-width: 2ch; text-align: right; }
+  .readout { font: 12px/1.5 "Mono", monospace; color: var(--soft); text-align: right; }
+  .readout b { color: var(--ink); font-weight: 400; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  .hint { font: 12px "Mono", monospace; color: var(--soft); margin-left: auto; }
+
+  #sizes { width: 100%; border-collapse: collapse; font-size: 16px; margin-top: 8px; }
+  #sizes td { padding: 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  #sizes td:last-child { text-align: right; font: 12px "Mono", monospace; }
+  #sizes .meter { width: 45%; }
+  #sizes .meter i { display: block; height: 6px; border-radius: 3px; background: var(--ink); min-width: 2px; }
+  #curve { display: block; width: 100%; height: 240px; margin-top: 10px; }
+  .key { display: flex; gap: 18px; font: 12px "Mono", monospace; margin-top: 8px; flex-wrap: wrap; }
+  .key i { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: middle; }
+  h2.step { display: flex; align-items: center; gap: 12px; font-size: 19px; letter-spacing: 0; margin: 56px 0 10px; }
+  h2.step span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #e5483d; color: #fff; font-size: 14px; flex: none; }
+  #chart { width: 100%; max-width: 560px; display: block; margin-top: 14px; font: 12px "Inter", sans-serif; }
+  ol.steps { padding-left: 20px; font-size: 17px; margin-top: 12px; }
+  ol.steps li + li { margin-top: 6px; }
+  .try { padding-left: 20px; font-size: 17px; margin-top: 10px; }
+  .try li + li { margin-top: 6px; }
+  .try button { font: 600 12px "Inter", sans-serif; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--ink);
+                background: #fff; color: var(--ink); cursor: pointer; margin-left: 4px; }
+  .note { margin-top: 56px; font-size: 15px; color: var(--soft); max-width: 38em; }
+  .note + .note { margin-top: 10px; }
+  .note a, main a { color: var(--ink); }
+  /* the explainer breaks out of the column like the desk */
+  .explainer { margin: 14px 0 0; }
+  #explainer { position: relative; left: 50%; width: min(1180px, 100vw - 32px); transform: translateX(-50%); margin: 8px 0 6px; }
+  #explainer svg { width: 100%; height: auto; display: block; border-radius: 12px; }
+  .qname { font: 600 12.5px "Inter", sans-serif; fill: var(--ink); }
+  .qsize, .qlabel { font: 11px "Mono", monospace; fill: rgba(10,10,10,.7); }
+  .qlabel.light { fill: rgba(248,238,228,.75); }
+  .qstep { font: 600 11px "Inter", sans-serif; fill: var(--ink); }
+  .explainer-controls { display: flex; gap: 6px; align-items: center; margin-top: 12px; font: 12px "Mono", monospace; color: var(--soft); flex-wrap: wrap; }
+  #explainer-n button { font: 600 13px "Inter", sans-serif; padding: 5px 12px; border-radius: 99px; border: 1.5px solid var(--ink);
+    background: #fff; color: var(--ink); cursor: pointer; }
+  #explainer-n button.on { background: var(--ink); color: #fff; }
+  @media (max-width: 640px) {
+    h1 { font-size: 34px; }
+    #desk { padding: 16px 12px; }
+    #score { height: 300px; }
+    .controls { grid-template-columns: 1fr; }
+    .readout { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">mimi · kyutai · <span class="nw">part 2 of 2: the full article</span> <span class="nw">· <a href="paint/">part 1: how few numbers make your voice?</a></span></div>
+  <h1>A voice in 32 layers</h1>
+  <p class="lede">Kyutai’s speech models, such as Moshi and Hibiki, operate on <em>tokens</em> from Mimi, a neural audio
+    codec. Mimi encodes each 80 ms of audio as a stack of up to 32 tokens, one per <b>layer (codebook level)</b>. The
+    mixing desk below decodes any combination of these layers, so you can hear what each one contributes.</p>
+  <p class="sub small">A token is an index from 0 to 2,047 into a codebook: a learned table of 2,048 vectors. One column below is 80 ms; one row is one layer.</p>
+
+  <section id="desk" aria-label="Mimi mixing desk">
+    <div class="bar">
+      <button id="play" aria-label="Play"></button>
+      <span id="sources" class="bar"></span>
+      <button id="record" class="pill rec" hidden>● Your voice</button>
+      <span id="src-note" class="note-src"></span>
+    </div>
+    <canvas id="score" aria-label="Token score: 32 layers over time"></canvas>
+    <div class="controls">
+      <span id="layers-n">8</span>
+      <label class="fader">layers&nbsp;<input id="fader" type="range" min="1" max="32" value="8" aria-label="Number of layers"></label>
+      <div class="readout" id="readout"></div>
+    </div>
+    <div class="toggles">
+      <button class="pill" id="meaning">Meaning layer: on</button>
+      <button class="pill" id="orig">Hold for the original</button>
+      <span class="hint" id="soloHint">click a row to hear only that layer · click again to go back</span>
+    </div>
+  </section>
+
+  <h2>Things to try</h2>
+  <ul class="try">
+    <li>Pull the fader to <b>1</b>. <button data-go="p1">go</button> One token per 80 ms, and the words remain intelligible.</li>
+    <li>Switch the <b>meaning layer off</b> and keep the other 31. <button data-go="n32">go</button> The spectrum is almost as close to the original as with all 32; listen for what the semantic layer adds.</li>
+    <li>Solo <b>layer 1</b>, then <b>layer 20</b>. <button data-go="s1">1</button><button data-go="s20">20</button> Layer 1 is the semantic level on its own; layer 20 is one small residual correction.</li>
+  </ul>
+
+  <p class="sub" style="margin-top:64px">The technical version, step by step: from audio to Mimi’s tokens and back.</p>
+
+  <h2 class="step"><span>1</span>Digital audio: 24,000 samples a second</h2>
+  <p>Mimi takes mono audio sampled at 24 kHz: 24,000 amplitude values per second. A six-second sentence is 144,000
+    samples. Generating speech sample by sample would mean producing every one of them in order, at least as fast as real time.
+    Mimi reduces this to at most 400 tokens per second.</p>
+
+  <h2 class="step"><span>2</span>The encoder: one vector per 80 ms frame</h2>
+  <p>Mimi’s encoder is a convolutional network (SEANet) followed by a Transformer with 8 blocks. It downsamples the signal by a
+    factor of 1,920, from 24,000 samples to 12.5 <b>frames</b> per second. A frame covers 80 ms and is represented by one
+    latent vector with 512 dimensions. The encoder is causal (each frame depends only on past audio), so Mimi can stream
+    with 80 ms of latency.</p>
+
+  <h2 class="step"><span>3</span>Layer 1: the semantic level</h2>
+  <p><b>Quantisation</b> replaces a continuous vector with the nearest entry of a codebook, so the frame can be stored
+    as that entry’s index. Mimi’s quantiser has two parallel branches. The first is a single codebook of 2,048 entries
+    (11 bits), the <b>semantic</b> level; the desk calls it the <b>meaning</b> layer. During training a cosine-similarity loss
+    distils into it the embeddings of WavLM, a self-supervised speech model, downsampled to 12.5 Hz. Layer 1 therefore
+    mainly encodes linguistic content, <i>what is being said</i>; on its own it still yields intelligible words.</p>
+
+  <h2 class="step"><span>4</span>Layers 2–32: the acoustic levels</h2>
+  <p>The second branch quantises the same frame with up to 31 further codebooks of 2,048 entries each, the
+    <b>acoustic</b> levels. Layer 2 picks the nearest of its entries, a coarse approximation. The <b>residual</b> is what
+    that approximation leaves unexplained; layer 3 quantises this residual, layer 4 the residual after layer 3, and so on.
+    This is residual vector quantisation (RVQ). Each correction is smaller on average than the one before, so the
+    first layers carry most of the information. Training with quantiser dropout (a random number of layers per step) lets
+    the decoder work from any number of layers.</p>
+  <figure class="explainer">
+    <div id="explainer"></div>
+    <div class="explainer-controls"><span>Layers:&nbsp;</span><span id="explainer-n"></span></div>
+  </figure>
+  <p class="small" style="margin-top:14px"><b>Why two branches?</b> Kyutai first distilled the semantic information into the
+    first level of a single RVQ and found that this degraded reconstruction quality. A separate semantic branch, parallel to the
+    acoustic RVQ, reduced this loss; the paper still reports a trade-off between semantic and acoustic
+    quality (<a href="https://arxiv.org/abs/2410.00037">Moshi paper</a>, “split RVQ”).</p>
+
+  <h2 class="step"><span>5</span>The decoder: back to audio</h2>
+  <p>To reconstruct audio, Mimi looks up each token’s codebook vector, sums the semantic and the acoustic branch, and
+    passes the result through the decoder, which mirrors the encoder: a Transformer, then a SEANet decoder with transposed
+    convolutions that upsamples back to 24,000 samples a second. With all 32 layers the output is close to the original;
+    with fewer, the decoder estimates the missing detail. In Part 1 the black line is the original and the colour
+    Mimi’s reconstruction. The colour of a frame is a 3-D projection of its acoustic vector (layers 2–32), fitted to
+    separate the speakers, so similar voices receive similar colours.</p>
+
+  <h2 class="step"><span>6</span>Bitrate</h2>
+  <p><b>Bitrate</b> is the number of bits needed per second of audio. Each layer selects one of 2,048 entries (11 bits)
+    12.5 times a second: 11 × 12.5 = 137.5 bit/s per layer. All 32 layers are 400 tokens a second, 4.4 kbit/s, compared
+    with 384 kbit/s for 16-bit PCM audio at 24 kHz. Moshi uses 8 layers: 1.1 kbit/s.</p>
+  <table id="sizes"></table>
+
+  <h2 class="step"><span>7</span>How much each layer adds</h2>
+  <p class="sub">Spectral distance from the original, measured in this demo for each number of layers (lower is closer). Most of the improvement comes from the first few layers.</p>
+  <canvas id="curve"></canvas>
+  <div class="key" id="curve-key"></div>
+
+  <h2 class="step"><span>8</span>Speaker identity across layers</h2>
+  <p>A measurement from this demo: a linear classifier (LDA) guesses which of 12 voices is speaking from a single 80 ms
+    frame, tested on sentences held out from training. From the semantic level alone it is right 10% of the time, close to the 8%
+    expected by chance. From the 31 acoustic levels it reaches 40%. Speaker identity is carried mainly by the acoustic levels.</p>
+  <svg id="chart" viewBox="0 0 640 230" role="img" aria-label="Speaker-identification accuracy from one 80 ms frame, by number of layers"></svg>
+
+  <h2 class="step"><span>9</span>How Moshi uses the tokens</h2>
+  <p>Moshi, Kyutai’s spoken dialogue model, operates on Mimi tokens; Mimi’s encoder and decoder are its interface to audio.
+    Moshi predicts them frame by frame, as a text language model predicts words, using 8 layers: a large temporal
+    Transformer steps through the frames, and a small depth Transformer predicts the 8 tokens within each frame, with the
+    acoustic levels delayed by one frame. At 12.5 steps per second of speech this runs in real time, with a theoretical
+    latency of 160 ms.</p>
+
+  <h2 class="step"><span>10</span>Voice cloning with Pocket TTS</h2>
+  <p>The clone in Part 1 is generated by Kyutai’s Pocket TTS. Given a short recording of your voice as a prompt, it
+    generates a new sentence frame by frame. Pocket TTS predicts continuous latent frames of a Mimi-like codec, with no
+    discrete tokens, and that codec’s decoder converts them to audio (<a href="https://arxiv.org/abs/2509.06926">CALM
+    paper</a>). Every output frame is generated; the recording serves only as the voice prompt. So that the layers can be adjusted
+    on the clone too, this page re-encodes the generated audio with Mimi.</p>
+
+  <p class="small" style="margin-top:40px">How Part 1 is made: every waveform is Mimi’s actual decoding of the recording from layers 1
+    to n, drawn as its amplitude envelope. Each decode is normalised to the same peak level, so decodes from few layers sound
+    louder than they are. That the first level carries mainly linguistic content and the remaining levels carry speaker and
+    acoustic detail has been reported before (<a href="https://arxiv.org/abs/2308.16692">SpeechTokenizer</a>,
+    <a href="https://arxiv.org/abs/2410.00037">Moshi</a>); these pages make it visible and audible.</p>
+
+  <p class="note">Built by Michael Kittel as an independent study, not affiliated with Kyutai. Uses Kyutai’s Mimi codec
+    (weights CC BY 4.0, code from <a href="https://github.com/kyutai-labs/moshi">kyutai-labs/moshi</a>). The poem voices were made with
+    Pocket TTS and are AI-generated.</p>
+  <p class="note">All mixes were decoded by Mimi on a laptop. In a local run the desk also records your voice and decodes any layer combination live.</p>
+</main>
+<script>
+// step 8: speaker-ID accuracy from one frame – semantic level alone, then acoustic levels 2..k (data from Part 1)
+fetch("paint/data/data.json").then((r) => r.json()).then((D) => {
+  const ph = matchMedia("(max-width: 640px)").matches, W = ph ? 360 : 640, H = 230, L = 46, R = 16, T = 14, B = 40, acc = D.voiceAcc;   // phone: a narrow chart, text stays 11 px
+  document.getElementById("chart").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const X = (k) => L + (k - 1) / 31 * (W - L - R), Y = (p) => T + (1 - p / 0.8) * (H - T - B);
+  let o = "";
+  for (const p of [0, 0.2, 0.4, 0.6, 0.8]) o += `<line x1="${L}" x2="${W - R}" y1="${Y(p)}" y2="${Y(p)}" stroke="rgba(10,10,10,.1)"/><text x="${L - 8}" y="${Y(p) + 4}" text-anchor="end" fill="rgba(10,10,10,.6)">${p * 100}%</text>`;
+  o += `<line x1="${L}" x2="${W - R}" y1="${Y(D.chance)}" y2="${Y(D.chance)}" stroke="#0a0a0a" stroke-dasharray="3 4" opacity=".5"/><text x="${W - R}" y="${Y(D.chance) - 6}" text-anchor="end" fill="rgba(10,10,10,.6)">chance ${Math.round(D.chance * 100)}%</text>`;
+  o += `<path d="${acc.paint.map((p, i) => `${i ? "L" : "M"}${X(i + 2)},${Y(p)}`).join("")}" fill="none" stroke="#ff3ea5" stroke-width="2.5"/>`;
+  o += `<circle cx="${X(1)}" cy="${Y(acc.ink)}" r="5" fill="#0a0a0a"/><text x="${X(1) + 10}" y="${Y(acc.ink) - 8}" fill="#0a0a0a">semantic level only ${Math.round(acc.ink * 100)}%</text>`;
+  o += `<text x="${X(32)}" y="${Y(acc.paint[30]) - 10}" text-anchor="end" fill="#ff3ea5">acoustic levels 2–32 ${Math.round(acc.paint[30] * 100)}%</text>`;
+  for (const k of ph ? [1, 8, 16, 32] : [1, 2, 8, 16, 32]) o += `<text x="${X(k)}" y="${H - B + 18}" text-anchor="middle" fill="rgba(10,10,10,.6)">${k}</text>`;
+  o += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" fill="rgba(10,10,10,.6)">${ph ? "layers" : "layers (1 = semantic level; 2–32 = acoustic levels 2 to that layer)"}</text>`;
+  document.getElementById("chart").innerHTML = o;
+}).catch(() => {});
+</script>
+<script src="explainer.js?v=2026-12-11a"></script>
+<script src="desk.js?v=2026-12-11a"></script>
+</body>
+</html>
